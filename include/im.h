@@ -61,10 +61,10 @@ typedef enum {
 #define im_buckets_len(im) ( (im) ? (im_header(im)->buckets_len) : 0)
 #define im_buckets(im) im_header(im)->buckets
 
-DECLARE_RESULT(im_dense_idx, IM_Status);
-DECLARE_OPTION(im_dense_idx);
+DECLARE_RESULT(IM_Handle, IM_Status);
+DECLARE_OPTION(IM_Handle);
 
-Result(im_dense_idx, IM_Status) im_insert_impl(
+Result(IM_Handle, IM_Status) im_insert_impl(
     void** im,
     void* key,
     void* value,
@@ -74,7 +74,7 @@ Result(im_dense_idx, IM_Status) im_insert_impl(
     size_t gen_offset,
     size_t hash_offset);
 
-Option(im_dense_idx) im_get_impl(const void* im, void* key, size_t key_size, size_t entry_size);
+Option(IM_Handle) im_get_impl(const void* im, void* key, size_t key_size, size_t entry_size);
 bool im_remove_impl(void** im,
     void* key,
     size_t key_size,
@@ -130,5 +130,10 @@ IM_Status im_reserve_impl(void** im, size_t new_cap, size_t entry_size);
 #define im_free(im) im_free_dtor(im, NULL)
 
 #define im_reserve(im, cap) im_reserve_impl((void**)&(im), cap, sizeof(typeof(*(im))))
+
+#define im_foreach(im, var_name) \
+    for (typeof(*(im))* var_name = (im); \
+    (im) && var_name < (im) + im_len(im); \
+    var_name++)
 
 #endif //IM_H

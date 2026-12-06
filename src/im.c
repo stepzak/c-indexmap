@@ -91,7 +91,7 @@ static IM_Status im_resize(void** im, size_t entry_size) {
     return IM_OK;
 }
 
-Result(im_dense_idx, IM_Status) im_insert_impl(
+Result(IM_Handle, IM_Status) im_insert_impl(
     void** im,
     void* key,
     void* value,
@@ -103,14 +103,14 @@ Result(im_dense_idx, IM_Status) im_insert_impl(
 
     if (*im == NULL) {
         if (im_resize(im, entry_size) != IM_OK)
-            return (Result(im_dense_idx, IM_Status)) Err(IM_BAD_ALLOC);
+            return (Result(IM_Handle, IM_Status)) Err(IM_BAD_ALLOC);
     }
 
     IM_Header* h = im_header(*im);
 
     if ((float)(h->buckets_len + 1) / h->buckets_cap >= IM_LOAD_FACTOR) {
         if (im_resize(im, entry_size) != IM_OK)
-            return (Result(im_dense_idx, IM_Status)) Err(IM_BAD_ALLOC);
+            return (Result(IM_Handle, IM_Status)) Err(IM_BAD_ALLOC);
         h = im_header(*im);
     }
 
@@ -125,7 +125,7 @@ Result(im_dense_idx, IM_Status) im_insert_impl(
         if (memcmp(entry_ptr, key, key_size) == 0) {
             void* existing_value = (char*)entry_ptr + value_offset;
             memcpy(existing_value, value, value_size);
-            return (Result(im_dense_idx, IM_Status)) Ok(d_idx);
+            return (Result(IM_Handle, IM_Status)) Ok(h->buckets[idx].handle);
         }
         idx = (idx + 1) & (cap - 1);
     }
@@ -140,7 +140,7 @@ Result(im_dense_idx, IM_Status) im_insert_impl(
     memcpy(temp_entry + hash_offset, &hash, sizeof(size_t));
 
     if (v_push_raw(im, (void*)temp_entry, entry_size, sizeof(IM_Header)) != CVEC_SUCCESS) {
-        return (Result(im_dense_idx, IM_Status)) Err(IM_BAD_ALLOC);
+        return (Result(IM_Handle, IM_Status)) Err(IM_BAD_ALLOC);
     }
 
     h = im_header(*im);
@@ -150,11 +150,11 @@ Result(im_dense_idx, IM_Status) im_insert_impl(
     h->buckets[idx].handle.generation = new_gen;
     h->buckets_len++;
 
-    return (Result(im_dense_idx, IM_Status)) Ok(v_len(*im) - 1);
+    return (Result(IM_Handle, IM_Status)) Ok(h->buckets[idx].handle);
 }
 
-Option(im_dense_idx) im_get_impl(const void* im, void* key, size_t key_size, size_t entry_size) {
-    if (im == NULL) return (Option(im_dense_idx)) None;
+Option(IM_Handle) im_get_impl(const void* im, void* key, size_t key_size, size_t entry_size) {
+    if (im == NULL) return (Option(IM_Handle)) None;
 
     IM_Header* h = im_header(im);
     size_t hash = im_hash(key, key_size);
@@ -167,13 +167,12 @@ Option(im_dense_idx) im_get_impl(const void* im, void* key, size_t key_size, siz
             void* entry_ptr = (char*)(im) + (d_idx * entry_size);
 
             if (memcmp(entry_ptr, key, key_size) == 0) {
-                return (Option(im_dense_idx)) Some(d_idx);
+                return (Option(IM_Handle)) Some(h->buckets[idx].handle);
             }
         }
         idx = (idx + 1) & (cap - 1);
     }
-    return (Option(im_dense_idx)) None;
-
+    return (Option(IM_Handle)) None;
 }
 
 bool im_remove_impl(void** im, void* key, size_t key_size, size_t entry_size, size_t hash_offset, void* out_entry) {
@@ -248,8 +247,3 @@ void im_free_impl(void** im, size_t entry_size, void (*dtor_entry)(void*)) {
 
     *im = NULL;
 }
-
-#define im_foreach(im, var_name) \
-    for (typeof(*(im))* var_name = (im); \
-        (im) && var_name < (im) + im_len(im); \
-        var_name++)
